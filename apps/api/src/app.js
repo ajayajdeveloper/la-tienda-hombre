@@ -16,10 +16,16 @@ import { couponsRouter } from './routes/coupons.js'
 import { deliveryRouter } from './routes/delivery.js'
 import { ordersRouter } from './routes/orders.js'
 import { stockNotificationsRouter } from './routes/stockNotifications.js'
+import { assistantRouter } from './routes/assistant.js'
+import { adminRouter } from './routes/admin.js'
+import { defaultAiClient } from './ai/client.js'
 
 // Builds the app WITHOUT starting a server. server.js calls listen(); tests
 // import createApp() and hand it to supertest, which needs no open port.
-export function createApp() {
+//
+// Dependencies can be swapped in: tests pass a fake AI client (no network, no
+// cost) and their own admin token.
+export function createApp({ getAiClient = defaultAiClient, adminToken = config.adminToken } = {}) {
   const app = express()
 
   app.set('trust proxy', config.trustProxy)
@@ -74,6 +80,8 @@ export function createApp() {
   app.use('/api/delivery', deliveryRouter)
   app.use('/api/orders', ordersRouter)
   app.use('/api/stock-notifications', stockNotificationsRouter)
+  app.use('/api/assistant', assistantRouter({ getClient: getAiClient }))
+  app.use('/api/admin', adminRouter({ getClient: getAiClient, adminToken }))
 
   // Express 5: a rejected promise from an async handler is passed to the
   // error handler automatically. In Express 4 it was an unhandled rejection

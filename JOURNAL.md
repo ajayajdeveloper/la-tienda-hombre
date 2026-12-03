@@ -176,11 +176,55 @@ Newest entry at the bottom. `/catch-up` reads this file to rebuild context;
 - The API project took the `la-tienda-hombre` name; web rewrite points there. Vercel auto-deploys both
   projects on every push to `main`.
 
+## 2026-12-02/03 — AI agents (branch `ai-agents`)
+
+- Two agents, both read-only, and both off unless `GROQ_API_KEY` is set (decisions in DECISIONS.md H):
+  - **Shopping assistant:** the "Ask us" chat on every page except checkout and admin. Its tools are search
+    products, product details, categories, delivery and offers.
+  - **Inventory analyst:** on `/admin/inventory`, behind `ADMIN_TOKEN`. It sits next to plain tables
+    (overview, needs attention, top sellers, slow movers, by category) computed in SQL.
+- Built first on Claude; the user chose **Groq only** (free tier) on 12-03. Model `openai/gpt-oss-120b`.
+  The key lives in `apps/.env`, which `config.js` now also reads; it's gitignored and never printed.
+- Tests: 64 API tests (23 for AI, with a scripted fake in Groq's response format) and 27 web tests. Browser
+  check of the widget and the admin page on desktop and phone.
+- Bugs caught along the way:
+  - an empty transcript crashed with a 500, because zod still runs `.refine()` after `.min(1)` fails;
+  - tool calls were recorded in the order they finished, not the order they were asked for.
+- First real Groq run: the shopper answers were correct, off-topic questions were declined, and each answer
+  took about 1 second. The analyst report was good, but it wrote tables (support added to the safe
+  renderer), wrote "₹14.99 M", and turned lifetime sales into a weekly rate. Both of those are fixed in the
+  prompt. The analyst took 75 seconds, and then 942. Cause: Groq reserves `max_completion_tokens` against the
+  free tier's 8,000 tokens per minute before each request. Caps lowered to 2,500 (analyst) and 1,500
+  (chat): the report now takes about 3 seconds.
+- Real run #3: the analyst skipped a tool and **invented two products**. It's now a one-call workflow given
+  the full snapshot, and every product link from both agents is checked against the catalogue (DECISIONS
+  H4b). After the fix the report used only real products, with Indian number formatting and no invented
+  rates. It takes about 18 seconds, and longer if the free tier's per-minute token limit is already used up.
+- Checked end to end on the local site with the real key: status enabled, chat answers with product links,
+  analyst 200.
+
+## 2026-12-03 (later) — Analyst is now a chat
+
+- The user asked for the admin analyst to work like a chatbot. It now has a conversation panel on
+  `/admin/inventory`, with suggestion chips, follow-up questions and Clear chat; the transcript is kept in
+  sessionStorage. The customer chat ("Ask us") was already on every shop page; it is hidden only on admin
+  and checkout.
+- The user's screenshot showed a wrong answer: "all hoodies sold out" (really 5 of 30). Cause: the analyst
+  only saw the snapshot's top rows. Fix: a `find_stock` tool with every variant and ready-made sold-out
+  and low-stock lists, and a smaller `{columns, rows}` snapshot (DECISIONS H4c).
+- Real runs: hoodie answer correct in 2 s; follow-ups use the history; full report fine. The model still
+  sometimes gives unsupported reasons. Tests: 68 API, 28 web. Phone layout fixed (wide tables scroll
+  inside their bubble).
+
 ## Open threads / possible next steps
 
 - Optional: tag `cade696` as `v1`; remove the Claude co-author from the old Initial commit (needs a
   history rewrite + force push, only if the user asks).
 - Review v2 using the reading order in `docs/AI-WORKFLOW.md` section 8, then do its exercises.
 - `STUDY.md` still covers only v1 topics; v2 reasoning is in `docs/DECISIONS.md`.
-- v3 ideas: auth (unlocks order history and a synced wishlist), online payments, an admin
-  panel, Playwright in CI, "quick add" from product cards.
+- AI: review the `ai-agents` branch, then add `GROQ_API_KEY` and `ADMIN_TOKEN` on Vercel (API project),
+  redeploy and merge.
+- Real product photos: the user will provide them later (Unsplash was the fallback plan).
+- v3 ideas: auth (unlocks order history, a synced wishlist and proper admin accounts), online payments,
+  an admin panel that can edit stock (with the analyst's suggestions one click away), Playwright in CI,
+  "quick add" from product cards.

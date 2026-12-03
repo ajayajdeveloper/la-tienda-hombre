@@ -13,6 +13,7 @@ const Checkout = lazy(() => import('./pages/Checkout.jsx'))
 const OrderConfirmation = lazy(() => import('./pages/OrderConfirmation.jsx'))
 const Wishlist = lazy(() => import('./pages/Wishlist.jsx'))
 const Help = lazy(() => import('./pages/Help.jsx'))
+const AdminInventory = lazy(() => import('./pages/AdminInventory.jsx'))
 const NotFound = lazy(() => import('./pages/NotFound.jsx'))
 
 export const router = createBrowserRouter([
@@ -31,6 +32,8 @@ export const router = createBrowserRouter([
       { path: '/orders/:publicId', element: <OrderConfirmation /> },
       { path: '/wishlist', element: <Wishlist /> },
       { path: '/help', element: <Help /> },
+      // Not linked from the shop; protected by the admin token on the API.
+      { path: '/admin/inventory', element: <AdminInventory /> },
       { path: '*', element: <NotFound /> },
     ],
   },

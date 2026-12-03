@@ -17,3 +17,7 @@ function limiter(windowMinutes, limit) {
 
 export const orderLimiter = limiter(15, 20) // 20 orders / 15 min / IP
 export const writeLimiter = limiter(15, 30) // reviews, notify-me, coupon checks
+
+// AI endpoints cost real money per request, so they get the tightest limits.
+export const assistantLimiter = limiter(15, 25) // 25 chat messages / 15 min / IP
+export const analystLimiter = limiter(60, 20) // 20 reports / hour / IP (admin only anyway)

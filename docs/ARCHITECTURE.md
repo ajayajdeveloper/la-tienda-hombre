@@ -73,7 +73,8 @@ apps/api/
       seed.js, seed-data.js
     lib/                   httpError, validate (zod), pricing (pure rules)
     middleware/            errorHandler, requestLogger, rateLimits, cache
-    services/              productQuery (dynamic SQL + facets), orders, delivery
+    services/              productQuery (dynamic SQL + facets), orders, delivery, coupons, inventory
+    ai/                    runAgent (the tool loop), shopperAgent, inventoryAgent, client
     routes/                one file per resource, thin
   scripts/generate-images.js
   test/                    node:test + supertest against a real Postgres
@@ -141,5 +142,9 @@ Products carry denormalised counters (`sold_count`, `rating_sum`, `rating_count`
 | POST | `/api/orders` | `Idempotency-Key` header; 201 new / 200 replay / 409 stock / 400 validation |
 | GET | `/api/orders/:publicId` | UUID only |
 | POST | `/api/stock-notifications` | Only for sold-out variants; duplicate requests are ignored |
+| GET | `/api/assistant/status` | `{enabled}`: whether the AI key is configured |
+| POST | `/api/assistant/chat` | `{messages}` (≤12, alternating, last from user) → `{reply, toolsUsed}`; 503 without `GROQ_API_KEY` |
+| GET | `/api/admin/inventory` | Bearer `ADMIN_TOKEN`. Overview, stock risks, top sellers, slow movers, categories |
+| POST | `/api/admin/inventory/analyst` | Bearer `ADMIN_TOKEN`. Chat: `{messages, days?}` → `{reply, days, toolsUsed, usage, unknownProducts}` |
 
 Errors are always `{ "error": "message", "details"?: … }`.
