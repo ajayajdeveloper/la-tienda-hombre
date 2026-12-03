@@ -77,6 +77,31 @@ export const api = createApi({
     notifyMe: build.mutation({
       query: (body) => ({ url: 'stock-notifications', method: 'POST', body }),
     }),
+
+    // ---- AI agents
+    getAssistantStatus: build.query({ query: () => 'assistant/status', keepUnusedDataFor: 3600 }),
+    // A mutation, not a query: each message is a new, uncached request.
+    askAssistant: build.mutation({
+      query: (messages) => ({ url: 'assistant/chat', method: 'POST', body: { messages } }),
+    }),
+
+    // ---- Admin (token sent per request; never stored in Redux)
+    getInventory: build.query({
+      query: ({ token, days = 30 }) => ({
+        url: 'admin/inventory',
+        params: { days },
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    askAnalyst: build.mutation({
+      query: ({ token, messages, days }) => ({
+        url: 'admin/inventory/analyst',
+        method: 'POST',
+        body: { messages, days },
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    }),
   }),
 })
 
@@ -118,4 +143,8 @@ export const {
   usePlaceOrderMutation,
   useGetOrderQuery,
   useNotifyMeMutation,
+  useGetAssistantStatusQuery,
+  useAskAssistantMutation,
+  useGetInventoryQuery,
+  useAskAnalystMutation,
 } = api

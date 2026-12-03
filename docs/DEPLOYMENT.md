@@ -136,6 +136,9 @@ detection), `apps/api/vercel.json` pins the function to `sin1`, `db/pool.js` cal
    `NODE_ENV` = `production` · `DB_POOL_MAX` = `5` · `TRUST_PROXY` = `1`
 4. Deploy (`main` now contains v2).
 5. Check `https://la-tienda-hombre.vercel.app/healthz` → `{"status":"ok","db":"ok"}`.
+6. **Optional, AI agents** (see DECISIONS.md H): add `GROQ_API_KEY` (free at console.groq.com/keys) and
+   `ADMIN_TOKEN` (`openssl rand -hex 24`), then **redeploy**. The chat button appears on the shop, and
+   `/admin/inventory` opens with the token. Leave both unset and the shop runs exactly as before.
 
 ### Web project
 1. Import the same repo again. **Project name:** `la-tienda-hombre` (Vercel added the `-pi1g` suffix because the name was taken by the API project) · **Root Directory:** `apps/web` ·

@@ -428,3 +428,137 @@ Each entry is short enough to say out loud in an interview.
   driving real Chrome through every flow on desktop and phone, with screenshots and console-error capture.
 - **Code:** `scripts/smoke.mjs` (`npm run smoke`) drives real Chrome through every flow.
 - **Revisit:** Move to Playwright Test with assertions per step, and run it in CI.
+
+---
+
+## H. AI agents (shopping assistant + inventory analyst)
+
+Two agents, both off unless `GROQ_API_KEY` is set. An "agent" here is a model, a system prompt and a few
+read-only tools (plain async functions over our database) in a loop: the model either answers or asks for
+tools, we run them and hand back the results, and repeat until it answers.
+
+### H1. Optional by design: no key, no AI, nothing breaks
+- **Why:** The shop must not depend on an outside AI service to sell shirts. Without a key,
+  `/api/assistant/status` says `enabled: false`, the chat button never renders, and the AI endpoints answer
+  503. The admin numbers dashboard works without AI.
+- **Code:** `apps/api/src/ai/client.js` (returns `null` without a key).
+
+### H2. Groq (free tier) with open models, through our own loop
+- **Why Groq:** The project has to run at ₹0, and Groq has a free tier with an OpenAI-compatible API. Claude
+  was built first, then replaced at the user's request; switching back means rewriting `runAgent.js`
+  and the test fake.
+- **Model:** `openai/gpt-oss-120b`. Of the models on this key, it's the strongest at choosing and calling
+  tools. `AI_MODEL=openai/gpt-oss-20b` is faster and has higher free limits.
+- **Why our own loop:** Every tool is a query against our Postgres, so the loop has to run inside our API
+  anyway. A hand-written loop of about 80 lines keeps every guardrail visible and unit-testable: the turn cap,
+  validation of the model's arguments, tool errors, the retry on Groq's `tool_use_failed` and token totals.
+- **Code:** `apps/api/src/ai/runAgent.js`.
+
+### H3. Read-only tools that return only what the website already shows
+- **Why:** This is the real security boundary. A prompt can be talked around; a tool that can't write
+  can't be. The shopper tools expose prices, stock labels ("3 left"), delivery and offers, all already
+  public. They can't touch orders or customer data. The analyst only *recommends*; a person changes stock.
+- **Also:** The model sends tool arguments as a JSON string, which we treat as untrusted input:
+  - we parse it and validate it with zod;
+  - `null` fields count as missing, because open models send them;
+  - bad input or a failing tool goes back to the model as an `{error}` result, instead of crashing the
+    request.
+
+### H4. SQL does the arithmetic, the model does the judgement
+- **Why:** Models are unreliable at adding up columns. Every number in an analyst report comes from
+  `services/inventory.js`: overview, stock risks with days of cover, top sellers, slow movers, and per-category
+  figures. The same numbers are shown in plain tables on `/admin/inventory`, so any claim can be checked.
+  Money is converted from paise to rupees before the model sees it.
+- **The prompt forbids** turning `lifetime_sold` into a rate, because it has no start date. That was caught
+  in the first real run, which claimed "1,600 total ≈ 44/week".
+
+### H4b. The analyst is a workflow, not a free agent; product links are verified
+- **What happened:** In a real run, the tool-choosing analyst skipped the slow-movers tool and filled that
+  section with two invented products ("Vintage Denim Jacket", "Silk Tie Collection") and made-up values.
+- **Fix 1, the analyst is now a workflow.** A report always needs the same data, so the code fetches the
+  whole snapshot (the dashboard's queries, for the dashboard's selected period) and sends it in **one**
+  request with no tools. Nothing is missing, so there's nothing to invent, and it's one call instead of five.
+- **Fix 2, link check.** Every `/products/<slug>` link in a reply, from either agent, is checked against
+  the catalogue. A link to an unknown product becomes plain text marked "(not found in our catalogue)",
+  and the reply gets a warning. This is why both prompts insist on linking every product.
+- **Lesson:** Give the model freedom only where the task needs it. The shopper keeps its tools, because
+  questions vary; the report doesn't need them.
+- **Code:** `apps/api/src/ai/inventoryAgent.js`, `apps/api/src/ai/verifyLinks.js`.
+
+### H4c. The analyst became a chat: snapshot always, plus one lookup tool
+- **Asked for:** the owner wanted to talk to the analyst ("hoodie availability?", then follow-ups), not get
+  one fixed report.
+- **What went wrong first:** with only the snapshot (the top 10–12 rows of each list), "hoodie availability?"
+  got the answer "all hoodie variants are sold out". The truth was 5 of 30 sold out. The model saw only the
+  sold-out rows and assumed the rest.
+- **Design now:**
+  - Every question still gets the **full snapshot** (in the system message, rebuilt per question), so a
+    report never has gaps to fill (H4b still holds).
+  - One tool, **`find_stock(query)`**, returns every size and colour of matching products (name or
+    category, so "hoodies" works) with stock, sales in the period and waiting shoppers. It also returns
+    ready-made `sold_out` and `low_stock` lists, because in a real run the model misread a "3 left" row as
+    sold out.
+  - Same request shape as the shop chat: the browser sends the last 12 messages (shared zod schema in
+    `ai/chatSchema.js`); the server stores nothing. Earlier replies may be up to 4,000 characters (reports);
+    a question is still at most 1,500.
+  - The snapshot's lists are sent as `{columns, rows}` instead of objects, about 60% smaller (8k → 3k
+    characters), because the snapshot goes with every model call and the free tier allows 8,000 tokens a
+    minute.
+- **Result (real run):** the hoodie question took 2 s and every number matched the database. A follow-up
+  ("which of those should I reorder first?") used the history correctly.
+- **Known weakness:** the model still sometimes gives reasons the data can't support ("a core colour that
+  sells consistently"). The prompt forbids it, and the numbers themselves come from tools, but read reasons
+  with care. A stronger model (paid tier) would do better.
+- **Code:** `apps/api/src/ai/inventoryAgent.js`, `apps/api/src/services/inventory.js` (`stockLookup`),
+  `apps/web/src/pages/AdminInventory.jsx` (`Analyst`).
+
+### H5. Free-tier limits are the constraint, not money
+- Groq's free tier limits requests and tokens **per minute and per day**. When a limit is hit, the SDK
+  retries with backoff; after that the user sees "busy, try again in a minute" (503).
+- **Keeping requests small:**
+  - `reasoning_effort: low` for both agents;
+  - compact tool results;
+  - at most 5 loop turns for the shop chat and 3 for the analyst (one lookup round, then the answer);
+  - `max_completion_tokens` of 1,500 for the shop chat and 2,000 for the analyst. **Groq counts this cap against the
+    per-minute token budget before the request runs.** At 6,000, a five-step report waited 942 seconds on
+    the free tier (8,000 tokens per minute for `gpt-oss-120b`); at 2,000 it took 2.9 seconds;
+  - chat requests of at most 12 messages, up to 1,500 characters each;
+  - our own rate limits: 25 chat messages per 15 minutes per IP, and 20 analyst questions per hour.
+- **Visibility:** each chat logs its token counts, never the message text.
+- **Revisit:** a paid Groq plan, or a different provider, if real traffic outgrows the free limits.
+
+### H6. The server stores no conversation
+- **Why:** There's no table, no session and no personal data. The browser keeps the transcript in
+  `sessionStorage` and sends the last 12 messages, as plain text, with each question.
+
+### H7. Replies are rendered without HTML
+- **Why:** Model output is untrusted. Anyone can ask the model to "reply with `<script>`". The
+  `miniMarkdown` parser returns data, not HTML, and React renders it as text. Only these become elements:
+  - `## headings`, bullets and simple pipe tables;
+  - `**bold**`;
+  - same-site links like `/products/...`.
+
+  `javascript:` and external links stay plain text.
+- **Code:** `apps/web/src/lib/miniMarkdown.js` (with tests).
+
+### H8. Admin access is a shared secret for now
+- **Why:** Real accounts are v3. Until then, `ADMIN_TOKEN` (at least 24 characters) is sent as
+  `Authorization: Bearer …`.
+  - It's compared in constant time.
+  - Responses are `Cache-Control: no-store`.
+  - Without the variable, `/api/admin/*` answers 404, as if it didn't exist.
+  - The browser keeps the token in `sessionStorage`, never in Redux or the URL.
+
+### H9. Tested with a fake model; quality checked with the real one
+- **Why:** The unit tests (`apps/api/test/ai.test.js`) replace Groq with a scripted fake that speaks the
+  same response format and records every request. That tests everything we own, against a real database,
+  for free:
+  - the loop and parallel tool calls;
+  - malformed JSON, `null` fields and the `tool_use_failed` retry;
+  - the turn cap;
+  - the tools' data;
+  - the routes and admin auth.
+
+  Whether answers are *good* can't be unit-tested: run `npm run ai:try -w apps/api` and read them. The
+  first run found the lifetime-rate mistake, the duplicated product names and the "₹14.99 M" format, and
+  all three were fixed in the prompts.
