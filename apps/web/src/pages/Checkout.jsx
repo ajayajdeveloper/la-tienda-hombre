@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { selectCartItems, selectCouponCode, selectOrderLines } from '../store/cartSelectors.js'
 import { applyCoupon, clearCart, reconcileWithQuote } from '../store/cartSlice.js'
-import { errorMessage, useLazyCheckDeliveryQuery, usePlaceOrderMutation } from '../store/apiSlice.js'
+import { errorMessage, useGetMeQuery, useLazyCheckDeliveryQuery, usePlaceOrderMutation } from '../store/apiSlice.js'
 import { useCartQuote } from '../lib/useCartQuote.js'
 import { formatDeliveryDate, formatPrice } from '../lib/format.js'
 import { useDocumentTitle } from '../lib/hooks.js'
@@ -48,6 +48,15 @@ export default function Checkout() {
   const cartSignature = JSON.stringify({ lines, couponCode })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const idempotencyKey = useMemo(newIdempotencyKey, [cartSignature])
+
+  // Signed in: fill in what the account knows. Only empty fields, once the
+  // account loads, so it never overwrites what the shopper already typed.
+  const { data: me } = useGetMeQuery()
+  const user = me?.user
+  useEffect(() => {
+    if (!user) return
+    setForm((f) => ({ ...f, name: f.name || user.name, email: f.email || user.email, phone: f.phone || user.phone }))
+  }, [user])
 
   // Look up delivery as soon as the pincode has 6 digits.
   useEffect(() => {
@@ -110,6 +119,13 @@ export default function Checkout() {
         <form className={styles.form} onSubmit={submit} noValidate={false}>
           <fieldset className={styles.fieldset}>
             <legend>Contact</legend>
+            <p className={styles.accountHint}>
+              {user ? (
+                <>Signed in as {user.email}. This order will appear in <Link to="/account" className="link">your account</Link>.</>
+              ) : me?.signInEnabled ? (
+                <>Checking out as a guest. <Link to="/sign-in?next=/checkout" className="link">Sign in</Link> to fill in your details and keep your orders in one place (optional).</>
+              ) : null}
+            </p>
             <Field label="Full name" error={fieldErrors.name}>
               <input className="input" value={form.name} onChange={update('name')} required minLength={2} autoComplete="name" />
             </Field>

@@ -13,6 +13,9 @@ const Checkout = lazy(() => import('./pages/Checkout.jsx'))
 const OrderConfirmation = lazy(() => import('./pages/OrderConfirmation.jsx'))
 const Wishlist = lazy(() => import('./pages/Wishlist.jsx'))
 const Help = lazy(() => import('./pages/Help.jsx'))
+const SignIn = lazy(() => import('./pages/SignIn.jsx'))
+const Account = lazy(() => import('./pages/Account.jsx'))
+const Privacy = lazy(() => import('./pages/Privacy.jsx'))
 const AdminInventory = lazy(() => import('./pages/AdminInventory.jsx'))
 const NotFound = lazy(() => import('./pages/NotFound.jsx'))
 
@@ -32,6 +35,9 @@ export const router = createBrowserRouter([
       { path: '/orders/:publicId', element: <OrderConfirmation /> },
       { path: '/wishlist', element: <Wishlist /> },
       { path: '/help', element: <Help /> },
+      { path: '/sign-in', element: <SignIn /> },
+      { path: '/account', element: <Account /> },
+      { path: '/privacy', element: <Privacy /> },
       // Not linked from the shop; protected by the admin token on the API.
       { path: '/admin/inventory', element: <AdminInventory /> },
       { path: '*', element: <NotFound /> },

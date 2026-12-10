@@ -216,15 +216,30 @@ Newest entry at the bottom. `/catch-up` reads this file to rebuild context;
   sometimes gives unsupported reasons. Tests: 68 API, 28 web. Phone layout fixed (wide tables scroll
   inside their bubble).
 
+## 2026-12-03 (later) — AI live; customer accounts (branch `accounts`)
+
+- AI agents merged (PR #2) and live on Vercel with `GROQ_API_KEY` + `ADMIN_TOKEN`; the user confirmed
+  the chat answers on the live shop.
+- Accounts, designed around privacy (DECISIONS.md I). The user chose **Gmail app password** for sending
+  codes. Passwordless 6-digit email codes; hashed codes and session tokens; HttpOnly SameSite=Lax cookie
+  on `/api`; no account enumeration; guest orders claimed only after verification; consent checkbox;
+  download-my-data and delete-my-account (orders anonymised, not deleted); `/privacy` notice; wishlist
+  synced across devices; checkout prefilled; header account icon.
+- Migration `004_accounts.sql`. Tests: 81 API (13 new) and 29 web. Browser check of the whole flow on
+  desktop and phone (code read from the dev log, since local mail prints to the console).
+- Gotchas found: CSS modules rename `.btn` inside a module, so site-wide classes need `:global(...)`;
+  Puppeteer reloads the page when leaving mobile emulation.
+- **Before deploying: run `npm run db:migrate:neon` first**, then add `MAIL_USER` and
+  `MAIL_APP_PASSWORD` on the API project.
+
 ## Open threads / possible next steps
 
 - Optional: tag `cade696` as `v1`; remove the Claude co-author from the old Initial commit (needs a
   history rewrite + force push, only if the user asks).
 - Review v2 using the reading order in `docs/AI-WORKFLOW.md` section 8, then do its exercises.
 - `STUDY.md` still covers only v1 topics; v2 reasoning is in `docs/DECISIONS.md`.
-- AI: review the `ai-agents` branch, then add `GROQ_API_KEY` and `ADMIN_TOKEN` on Vercel (API project),
-  redeploy and merge.
 - Real product photos: the user will provide them later (Unsplash was the fallback plan).
-- v3 ideas: auth (unlocks order history, a synced wishlist and proper admin accounts), online payments,
+- Next: an `is_admin` role on accounts to replace `ADMIN_TOKEN`; "sign out everywhere".
+- v3 ideas: online payments,
   an admin panel that can edit stock (with the analyst's suggestions one click away), Playwright in CI,
   "quick add" from product cards.

@@ -19,13 +19,18 @@ import { stockNotificationsRouter } from './routes/stockNotifications.js'
 import { assistantRouter } from './routes/assistant.js'
 import { adminRouter } from './routes/admin.js'
 import { defaultAiClient } from './ai/client.js'
+import { authRouter } from './routes/auth.js'
+import { accountRouter } from './routes/account.js'
+import { loadUser } from './middleware/session.js'
+import { defaultMailer } from './services/mailer.js'
 
 // Builds the app WITHOUT starting a server. server.js calls listen(); tests
 // import createApp() and hand it to supertest, which needs no open port.
 //
 // Dependencies can be swapped in: tests pass a fake AI client (no network, no
-// cost) and their own admin token.
-export function createApp({ getAiClient = defaultAiClient, adminToken = config.adminToken } = {}) {
+// cost), a fake mailer (reads the sign-in code instead of emailing it) and
+// their own admin token.
+export function createApp({ getAiClient = defaultAiClient, adminToken = config.adminToken, mailer = defaultMailer() } = {}) {
   const app = express()
 
   app.set('trust proxy', config.trustProxy)
@@ -72,6 +77,9 @@ export function createApp({ getAiClient = defaultAiClient, adminToken = config.a
     })
   })
 
+  // Sets req.user from the session cookie for every API route (null when signed out).
+  app.use('/api', loadUser)
+
   app.use('/api/categories', categoriesRouter)
   app.use('/api/collections', collectionsRouter)
   app.use('/api/products', productsRouter)
@@ -82,6 +90,8 @@ export function createApp({ getAiClient = defaultAiClient, adminToken = config.a
   app.use('/api/stock-notifications', stockNotificationsRouter)
   app.use('/api/assistant', assistantRouter({ getClient: getAiClient }))
   app.use('/api/admin', adminRouter({ getClient: getAiClient, adminToken }))
+  app.use('/api/auth', authRouter({ mailer }))
+  app.use('/api/account', accountRouter)
 
   // Express 5: a rejected promise from an async handler is passed to the
   // error handler automatically. In Express 4 it was an unhandled rejection

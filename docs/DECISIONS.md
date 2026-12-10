@@ -562,3 +562,82 @@ tools, we run them and hand back the results, and repeat until it answers.
   Whether answers are *good* can't be unit-tested: run `npm run ai:try -w apps/api` and read them. The
   first run found the lifetime-rate mistake, the duplicated product names and the "₹14.99 M" format, and
   all three were fixed in the prompts.
+
+## I. Customer accounts (passwordless) and data privacy
+
+Optional accounts: guest checkout is unchanged. An account adds order history, a wishlist on every
+device, and prefilled checkout. Privacy was the design constraint, measured against India's Digital
+Personal Data Protection Act, 2023 (DPDP): collect little, say why, get clear consent, and let people
+see, correct and delete their data.
+
+### I1. Sign in with an emailed 6-digit code; no passwords at all
+- **Why:** With no password database, there is nothing to leak, crack or reuse from other sites, and
+  no "forgot password" flow. The inbox proves identity, so signing up and signing in are one flow.
+- **Rejected:** email + password (a hash database to protect, and reset needs email anyway); a hosted
+  service like Clerk (less code, but shoppers' data held by a third party, and less learning).
+- **Code:** `apps/api/src/services/auth.js`, `apps/api/src/routes/auth.js`, `apps/web/src/pages/SignIn.jsx`.
+
+### I2. Codes: hashed, 10 minutes, single use, 5 guesses
+- Generated with `crypto.randomInt` (not `Math.random`). Stored as `sha256(email:code)`, so the
+  database never holds a usable code. Only the newest code for an email works.
+- A 6-digit hash is easy to brute-force *offline*, which is exactly why the code also expires fast and
+  locks after 5 wrong tries (checked inside a `FOR UPDATE` transaction, so parallel guesses can't race).
+- **Limits:** 5 codes per email per hour (silently: the response stays `{ok:true}`), 8 code requests
+  per IP per 15 minutes, 30 verify attempts per IP per 15 minutes.
+
+### I3. Gmail app password sends the emails
+- **Why:** Free (about 500 a day), reaches any inbox, no domain needed. Fine for a demo; a real store
+  would use a provider like Resend with its own domain.
+- `MAIL_USER` + `MAIL_APP_PASSWORD` on the API. Not set: in development the code is printed to the API
+  console; in production sign-in is switched off (`signInEnabled: false`) rather than logging codes.
+- **Code:** `apps/api/src/services/mailer.js`.
+
+### I4. Session: random token in an HttpOnly cookie; only its hash in the database
+- 32 random bytes, `HttpOnly; SameSite=Lax; Path=/api; Max-Age=30 days`, plus `Secure` in production.
+  JavaScript can't read it, and other sites can't make the browser send it on a POST.
+- `sessions.token_hash` is SHA-256, so a database leak can't be replayed as logins.
+- **CSRF:** SameSite=Lax, plus every state-changing route needs a JSON body, which a cross-site page
+  can't send without a CORS preflight that we refuse.
+- **Same-origin by design:** the web project proxies `/api` through its own domain (`vercel.json`),
+  so the cookie belongs to the shop's domain and no CORS credentials are needed.
+- **Code:** `apps/api/src/middleware/session.js`.
+
+### I5. No account enumeration
+- `request-code` answers the same for a known email, a new one, and a rate-limited one. `verify` has
+  one message for wrong, expired, used or never-sent. Nobody can probe "does X shop here?".
+
+### I6. Data minimisation
+- The account holds an email, plus an optional name and phone for checkout. **Addresses are not saved
+  on the account**: they live only on the orders that needed them.
+- Logs contain token counts and error codes, never emails or codes.
+
+### I7. Guest orders are claimed only after the email is verified
+- On a successful code check, guest orders with that email are linked to the account. Never earlier:
+  otherwise typing someone else's email would show their orders.
+
+### I8. Consent, access and erasure (DPDP)
+- **Consent:** a required checkbox on the sign-in form, checked again by the server (`consent: true`),
+  recorded as `users.privacy_accepted_at`.
+- **Access:** "Download my data" returns everything linked to the account as JSON.
+- **Correction:** name and phone are editable.
+- **Erasure:** "Delete my account" (type your email to confirm) deletes the user, sessions, wishlist,
+  back-in-stock requests and pending codes, and erases name, email, phone, address and pincode from
+  the account's orders (and from guest orders with the same email). The orders stay as anonymous
+  records, because stock counts, sales figures and accounting depend on them.
+- **Notice:** `/privacy`, in plain words, written to match the code. It must change with the code.
+
+### I9. Every account query uses the session's user id
+- Account routes never take a user id from the request; they use `req.user.id`. One shopper can't
+  reach another's data by changing a URL. The AI chat still can't see account data at all.
+
+### I10. Signing out forgets the device's copy
+- The wishlist merges into the account on sign-in (device items first), is saved on each change, and
+  is cleared from the browser on sign-out or deletion, so the next person on a shared computer
+  doesn't see it. The cart stays, as it did for guests.
+
+### I11. Known gaps
+- No "sign out everywhere" button yet; deleting the account does end every session.
+- Admin access is still the shared `ADMIN_TOKEN`; an `is_admin` role on accounts is the next step.
+- Codes by email only; SMS codes would cost money per message.
+- A real store must name a grievance contact on the privacy page; this demo says so instead.
+

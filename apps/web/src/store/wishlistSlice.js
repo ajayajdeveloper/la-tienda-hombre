@@ -11,13 +11,19 @@ const wishlistSlice = createSlice({
       const id = action.payload
       state.ids = state.ids.includes(id) ? state.ids.filter((x) => x !== id) : [id, ...state.ids].slice(0, 100)
     },
+    // Signing in merges the device's list with the account's; signing out
+    // clears it (on a shared computer the next person shouldn't see it).
+    // Unlike hydrateWishlist (used for cross-tab sync), this is saved to localStorage.
+    replaceWishlist(state, action) {
+      state.ids = action.payload.slice(0, 100)
+    },
     hydrateWishlist(state, action) {
       state.ids = action.payload.ids ?? []
     },
   },
 })
 
-export const { toggleWishlist, hydrateWishlist } = wishlistSlice.actions
+export const { toggleWishlist, replaceWishlist, hydrateWishlist } = wishlistSlice.actions
 export const selectWishlistIds = (state) => state.wishlist.ids
 export const selectIsWishlisted = (id) => (state) => state.wishlist.ids.includes(id)
 export default wishlistSlice.reducer

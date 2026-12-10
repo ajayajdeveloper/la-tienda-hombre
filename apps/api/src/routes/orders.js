@@ -55,7 +55,8 @@ ordersRouter.post('/', orderLimiter, async (req, res) => {
   const keyCheck = idempotencyKey.safeParse(req.get('Idempotency-Key') ?? undefined)
   if (!keyCheck.success) throw badRequest('invalid Idempotency-Key header')
 
-  const { order, replayed } = await placeOrder(input, { idempotencyKey: keyCheck.data })
+  // Signed in: the order goes to the account. Guests check out exactly as before.
+  const { order, replayed } = await placeOrder(input, { idempotencyKey: keyCheck.data, userId: req.user?.id ?? null })
   // 201 for a new order; 200 when the same key was retried and we returned the original.
   res.status(replayed ? 200 : 201).json(order)
 })

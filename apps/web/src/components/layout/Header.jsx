@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { useGetCategoriesQuery, useGetCollectionsQuery } from '../../store/apiSlice.js'
+import { useGetCategoriesQuery, useGetCollectionsQuery, useGetMeQuery } from '../../store/apiSlice.js'
 import { selectCartCount } from '../../store/cartSelectors.js'
 import { selectWishlistIds } from '../../store/wishlistSlice.js'
 import { openOverlay } from '../../store/uiSlice.js'
@@ -14,6 +14,7 @@ export default function Header() {
   const wishlistCount = useSelector(selectWishlistIds).length
   const { data: categories = [] } = useGetCategoriesQuery()
   const { data: collections = [] } = useGetCollectionsQuery()
+  const { data: me } = useGetMeQuery()
   const [openMenu, setOpenMenu] = useState(null)
   const location = useLocation()
 
@@ -62,6 +63,14 @@ export default function Header() {
           <button className={styles.iconButton} onClick={() => dispatch(openOverlay('search'))} aria-label="Search">
             <Icon name="search" size={21} />
           </button>
+          <Link
+            to={me?.user ? '/account' : '/sign-in'}
+            className={`${styles.iconButton} ${styles.accountButton}`}
+            aria-label={me?.user ? 'Your account' : 'Sign in'}
+          >
+            <Icon name="user" size={21} />
+            {me?.user && <span className={styles.dot} aria-hidden="true" />}
+          </Link>
           <Link to="/wishlist" className={styles.iconButton} aria-label={`Wishlist, ${wishlistCount} items`}>
             <Icon name="heart" size={21} />
             {wishlistCount > 0 && <span className={styles.count}>{wishlistCount}</span>}

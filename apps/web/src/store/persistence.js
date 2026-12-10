@@ -1,6 +1,6 @@
 import { createListenerMiddleware, isAnyOf } from '@reduxjs/toolkit'
 import { addItem, applyCoupon, clearCart, hydrateCart, reconcileWithQuote, removeItem, updateQuantity } from './cartSlice.js'
-import { hydrateWishlist, toggleWishlist } from './wishlistSlice.js'
+import { hydrateWishlist, replaceWishlist, toggleWishlist } from './wishlistSlice.js'
 import { hydrateRecent, viewedProduct } from './recentSlice.js'
 import { openOverlay } from './uiSlice.js'
 
@@ -53,7 +53,7 @@ listener.startListening({
 })
 
 listener.startListening({
-  actionCreator: toggleWishlist,
+  matcher: isAnyOf(toggleWishlist, replaceWishlist),
   effect: (action, api) => write(KEYS.wishlist, api.getState().wishlist),
 })
 

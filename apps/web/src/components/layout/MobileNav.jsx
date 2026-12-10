@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useGetCategoriesQuery, useGetCollectionsQuery } from '../../store/apiSlice.js'
+import { useGetCategoriesQuery, useGetCollectionsQuery, useGetMeQuery } from '../../store/apiSlice.js'
 import Drawer from '../ui/Drawer.jsx'
 import Icon from '../ui/Icon.jsx'
 import styles from './MobileNav.module.css'
@@ -8,6 +8,7 @@ import styles from './MobileNav.module.css'
 export default function MobileNav({ open, onClose }) {
   const { data: categories = [] } = useGetCategoriesQuery()
   const { data: collections = [] } = useGetCollectionsQuery()
+  const signedIn = Boolean(useGetMeQuery().data?.user)
 
   return (
     <Drawer open={open} onClose={onClose} side="left" title="Menu" width={360}>
@@ -54,6 +55,9 @@ export default function MobileNav({ open, onClose }) {
         </ul>
 
         <div className={styles.footerLinks}>
+          <Link to={signedIn ? '/account' : '/sign-in'} onClick={onClose}>
+            <Icon name="user" size={18} /> {signedIn ? 'Your account' : 'Sign in'}
+          </Link>
           <Link to="/wishlist" onClick={onClose}>
             <Icon name="heart" size={18} /> Wishlist
           </Link>

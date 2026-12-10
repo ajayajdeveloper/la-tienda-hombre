@@ -139,6 +139,14 @@ detection), `apps/api/vercel.json` pins the function to `sin1`, `db/pool.js` cal
 6. **Optional, AI agents** (see DECISIONS.md H): add `GROQ_API_KEY` (free at console.groq.com/keys) and
    `ADMIN_TOKEN` (`openssl rand -hex 24`), then **redeploy**. The chat button appears on the shop, and
    `/admin/inventory` opens with the token. Leave both unset and the shop runs exactly as before.
+7. **Optional, customer accounts** (see DECISIONS.md I):
+   1. **First, migrate Neon:** `npm run db:migrate:neon` (adds `004_accounts.sql`). Do this BEFORE the
+      code deploys: new orders write `orders.user_id`, so checkout fails if the column is missing.
+   2. Gmail: turn on 2-Step Verification for the sending account, then Google Account → Security →
+      App passwords → create one ("La Tienda Hombre").
+   3. On the API project add `MAIL_USER` = that Gmail address and `MAIL_APP_PASSWORD` = the 16-letter app
+      password (both as **Secret**), then redeploy. Without them, sign-in shows "switched off" and guest
+      checkout works as before.
 
 ### Web project
 1. Import the same repo again. **Project name:** `la-tienda-hombre` (Vercel added the `-pi1g` suffix because the name was taken by the API project) · **Root Directory:** `apps/web` ·

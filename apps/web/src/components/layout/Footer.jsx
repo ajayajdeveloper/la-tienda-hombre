@@ -68,6 +68,9 @@ export default function Footer() {
           <li>
             <Link to="/help#faq">FAQ</Link>
           </li>
+          <li>
+            <Link to="/privacy">Privacy notice</Link>
+          </li>
         </FooterColumn>
       </div>
 
