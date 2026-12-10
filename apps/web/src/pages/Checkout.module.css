@@ -184,3 +184,13 @@
   font-size: var(--text-xs);
   font-weight: 600;
 }
+
+.accountHint {
+  margin-bottom: var(--space-2);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.accountHint:empty {
+  display: none;
+}

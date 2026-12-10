@@ -3,7 +3,7 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 // Empty in dev and in the single-origin production setup (requests go to
 // /api on the same host). Set VITE_API_URL only when the API lives on another
 // domain, e.g. https://api.example.com.
-const API_BASE = `${import.meta.env.VITE_API_URL ?? ''}/api`
+export const API_BASE = `${import.meta.env.VITE_API_URL ?? ''}/api`
 
 /**
  * RTK Query owns all SERVER state: data that lives in Postgres and that the
@@ -21,7 +21,7 @@ export const api = createApi({
   // Cached data is kept for 2 minutes after the last component using it unmounts,
   // so going back to a listing is instant.
   keepUnusedDataFor: 120,
-  tagTypes: ['Product', 'Reviews', 'Order'],
+  tagTypes: ['Product', 'Reviews', 'Order', 'Me', 'MyOrders'],
   endpoints: (build) => ({
     getSettings: build.query({ query: () => 'settings', keepUnusedDataFor: 3600 }),
     getCategories: build.query({ query: () => 'categories', keepUnusedDataFor: 3600 }),
@@ -66,8 +66,9 @@ export const api = createApi({
         body,
         headers: { 'Idempotency-Key': idempotencyKey },
       }),
-      // Stock and sold counts changed, so cached listings are now stale.
-      invalidatesTags: ['Product'],
+      // Stock and sold counts changed, so cached listings are now stale; a
+      // signed-in shopper's order list has a new order.
+      invalidatesTags: ['Product', 'MyOrders'],
     }),
     getOrder: build.query({
       query: (publicId) => `orders/${publicId}`,
@@ -76,6 +77,34 @@ export const api = createApi({
 
     notifyMe: build.mutation({
       query: (body) => ({ url: 'stock-notifications', method: 'POST', body }),
+    }),
+
+    // ---- Accounts. The session is an HttpOnly cookie the browser sends by
+    // itself (same origin): no token is ever held in JavaScript or Redux.
+    getMe: build.query({ query: () => 'auth/me', providesTags: ['Me'] }),
+    requestCode: build.mutation({
+      query: (email) => ({ url: 'auth/request-code', method: 'POST', body: { email } }),
+    }),
+    verifyCode: build.mutation({
+      query: (body) => ({ url: 'auth/verify', method: 'POST', body }),
+      invalidatesTags: ['Me', 'MyOrders'],
+    }),
+    logout: build.mutation({
+      query: () => ({ url: 'auth/logout', method: 'POST' }),
+      invalidatesTags: ['Me', 'MyOrders'],
+    }),
+    updateProfile: build.mutation({
+      query: (body) => ({ url: 'account', method: 'PATCH', body }),
+      invalidatesTags: ['Me'],
+    }),
+    getMyOrders: build.query({ query: () => 'account/orders', providesTags: ['MyOrders'], keepUnusedDataFor: 0 }),
+    getMyWishlist: build.query({ query: () => 'account/wishlist', keepUnusedDataFor: 0 }),
+    saveWishlist: build.mutation({
+      query: (ids) => ({ url: 'account/wishlist', method: 'PUT', body: { ids } }),
+    }),
+    deleteAccount: build.mutation({
+      query: (confirmEmail) => ({ url: 'account', method: 'DELETE', body: { confirmEmail } }),
+      invalidatesTags: ['Me', 'MyOrders'],
     }),
 
     // ---- AI agents
@@ -127,6 +156,15 @@ export function errorMessage(error, fallback = 'Something went wrong. Please try
 }
 
 export const {
+  useGetMeQuery,
+  useRequestCodeMutation,
+  useVerifyCodeMutation,
+  useLogoutMutation,
+  useUpdateProfileMutation,
+  useGetMyOrdersQuery,
+  useLazyGetMyWishlistQuery,
+  useSaveWishlistMutation,
+  useDeleteAccountMutation,
   useGetSettingsQuery,
   useGetCategoriesQuery,
   useGetCollectionsQuery,

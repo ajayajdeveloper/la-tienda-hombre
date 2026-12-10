@@ -151,6 +151,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Signed in: a small green dot on the account icon. */
+.dot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--color-bg);
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* Very narrow phones: the account link lives in the menu instead. */
+@media (max-width: 359px) {
+  .accountButton {
+    display: none;
+  }
+}
+
 /* -------------------------------------------------------------- mega menu */
 .mega {
   position: absolute;

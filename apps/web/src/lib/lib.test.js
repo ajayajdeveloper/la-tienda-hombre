@@ -63,3 +63,14 @@ describe('cleanParams', () => {
     expect(cleanParams({ a: '', b: null, c: [], d: false, e: ['M', 'L'], f: 0, g: 'x' })).toEqual({ e: 'M,L', f: 0, g: 'x' })
   })
 })
+
+describe('safeNext', () => {
+  it('allows paths on this site and refuses everything else', async () => {
+    const { safeNext } = await import('./safeNext.js')
+    expect(safeNext('/checkout')).toBe('/checkout')
+    expect(safeNext('/orders/abc?x=1')).toBe('/orders/abc?x=1')
+    for (const bad of ['https://evil.com', '//evil.com', '/\\evil.com', 'javascript:alert(1)', '', null, undefined]) {
+      expect(safeNext(bad)).toBe('/account')
+    }
+  })
+})

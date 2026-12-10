@@ -1,0 +1,249 @@
+/* Sign-in, account and privacy pages. */
+
+.narrow {
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.muted {
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.small {
+  margin-top: var(--space-4);
+  color: var(--color-ink-3);
+  font-size: var(--text-xs);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.consent {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.consent input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--color-accent);
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  font-size: var(--text-sm);
+}
+
+.codeInput {
+  font-size: 1.5rem;
+  letter-spacing: 0.4em;
+  font-variant-numeric: tabular-nums;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.grid {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.card .form {
+  align-self: stretch;
+}
+
+/* :global because .btn is the site-wide class, not one of this module's. */
+.form :global(.btn) {
+  align-self: flex-start;
+}
+
+.cardTitle {
+  font-size: var(--text-xl);
+}
+
+.orders {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orders li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.order {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.order:hover strong {
+  text-decoration: underline;
+}
+
+.orderMain {
+  min-width: 0;
+}
+
+.orderMeta {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-ink-3);
+  font-size: var(--text-xs);
+  text-transform: capitalize;
+}
+
+.orderTotal {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
+.dangerFill {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.deleteBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-self: stretch;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-danger-soft);
+  font-size: var(--text-sm);
+}
+
+.deleteBox :global(.field) span {
+  overflow-wrap: anywhere;
+}
+
+/* Privacy notice */
+.prose {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.prose h2 {
+  margin-top: var(--space-6);
+  font-size: var(--text-xl);
+}
+
+.prose ul {
+  padding-left: 1.2em;
+}
+
+.prose li + li {
+  margin-top: var(--space-2);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+  background: var(--color-surface-2);
+}
+
+/* On phones each row becomes a small stacked block instead of a squeezed table. */
+@media (max-width: 599px) {
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    display: block;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .table td {
+    display: block;
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .table td:first-child {
+    font-weight: 600;
+  }
+}

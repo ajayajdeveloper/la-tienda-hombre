@@ -146,5 +146,14 @@ Products carry denormalised counters (`sold_count`, `rating_sum`, `rating_count`
 | POST | `/api/assistant/chat` | `{messages}` (≤12, alternating, last from user) → `{reply, toolsUsed}`; 503 without `GROQ_API_KEY` |
 | GET | `/api/admin/inventory` | Bearer `ADMIN_TOKEN`. Overview, stock risks, top sellers, slow movers, categories |
 | POST | `/api/admin/inventory/analyst` | Bearer `ADMIN_TOKEN`. Chat: `{messages, days?}` → `{reply, days, toolsUsed, usage, unknownProducts}` |
+| GET | `/api/auth/me` | `{user | null, signInEnabled}`; never 401 |
+| POST | `/api/auth/request-code` | `{email}` → `{ok:true}` (same answer for every email) |
+| POST | `/api/auth/verify` | `{email, code, consent:true}` → sets the `lth_session` cookie, `{user}` |
+| POST | `/api/auth/logout` | Deletes the session, clears the cookie → 204 |
+| PATCH | `/api/account` | Signed in. `{name?, phone?}` → `{user}` |
+| GET | `/api/account/orders` | Signed in. The account's orders, newest first |
+| GET/PUT | `/api/account/wishlist` | Signed in. `{ids}`; PUT replaces the whole list |
+| GET | `/api/account/export` | Signed in. Everything linked to the account, as a JSON download |
+| DELETE | `/api/account` | Signed in. `{confirmEmail}` → deletes the account, anonymises its orders → 204 |
 
 Errors are always `{ "error": "message", "details"?: … }`.

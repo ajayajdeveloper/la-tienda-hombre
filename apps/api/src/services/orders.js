@@ -78,7 +78,7 @@ export async function quoteOrder({ items, couponCode }) {
  * Place an order. Everything below runs in ONE transaction: stock, coupon
  * usage, and the order rows all commit together or not at all.
  */
-export async function placeOrder(input, { idempotencyKey } = {}) {
+export async function placeOrder(input, { idempotencyKey, userId = null } = {}) {
   if (idempotencyKey) {
     const existing = await findOrderIdByKey(idempotencyKey)
     if (existing) return { order: await getOrder(existing), replayed: true }
@@ -182,14 +182,14 @@ export async function placeOrder(input, { idempotencyKey } = {}) {
         `INSERT INTO orders
            (status, customer_name, customer_email, customer_phone, shipping_address, pincode,
             payment_method, coupon_code, subtotal_cents, discount_cents, shipping_cents, total_cents,
-            estimated_delivery_days, idempotency_key)
-         VALUES ('confirmed', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            estimated_delivery_days, idempotency_key, user_id)
+         VALUES ('confirmed', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          RETURNING id`,
         [
           customer.name, customer.email, customer.phone,
           `${customer.address}, ${customer.city}, ${customer.state}`, customer.pincode,
           input.paymentMethod, couponCode, totals.subtotalCents, totals.discountCents,
-          totals.shippingCents, totals.totalCents, zone.delivery_days, idempotencyKey ?? null,
+          totals.shippingCents, totals.totalCents, zone.delivery_days, idempotencyKey ?? null, userId,
         ]
       )
 

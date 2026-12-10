@@ -9,6 +9,7 @@ import CartDrawer from './CartDrawer.jsx'
 import SearchOverlay from './SearchOverlay.jsx'
 import MobileNav from './MobileNav.jsx'
 import AssistantWidget from '../assistant/AssistantWidget.jsx'
+import AccountSync from '../account/AccountSync.jsx'
 import { ErrorBoundary, Skeleton, Toast } from '../ui/Feedback.jsx'
 import styles from './Layout.module.css'
 
@@ -46,6 +47,7 @@ export default function Layout() {
       <SearchOverlay open={overlay === 'search'} onClose={close} />
       <MobileNav open={overlay === 'menu'} onClose={close} />
       <AssistantWidget />
+      <AccountSync />
       <Toast />
       {/* Restores scroll on Back, scrolls to top on new pages. */}
       <ScrollRestoration getKey={(loc) => loc.pathname + loc.search} />

@@ -39,6 +39,22 @@ const envSchema = z.object({
     .optional()
     .transform((v) => v || undefined)
     .refine((v) => v === undefined || v.length >= 24, 'must be at least 24 characters'),
+  // Customer sign-in emails a one-time code through Gmail (free, ~500/day).
+  // MAIL_APP_PASSWORD is a Gmail *app password* (Google Account -> Security ->
+  // 2-Step Verification -> App passwords), never the account's real password.
+  // Unset: in development codes are printed to the API console instead; in
+  // production sign-in is switched off (the shop still works for guests).
+  MAIL_USER: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined)
+    .refine((v) => v === undefined || z.string().email().safeParse(v).success, 'must be an email address'),
+  MAIL_APP_PASSWORD: z
+    .string()
+    .optional()
+    // Google shows app passwords in groups ("abcd efgh ijkl mnop"); spaces are not part of it.
+    .transform((v) => v?.replace(/\s+/g, '') || undefined),
 })
 
 const parsed = envSchema.safeParse(process.env)
@@ -65,4 +81,5 @@ export const config = {
   groqApiKey: env.GROQ_API_KEY,
   aiModel: env.AI_MODEL,
   adminToken: env.ADMIN_TOKEN,
+  mail: env.MAIL_USER && env.MAIL_APP_PASSWORD ? { user: env.MAIL_USER, pass: env.MAIL_APP_PASSWORD } : null,
 }
