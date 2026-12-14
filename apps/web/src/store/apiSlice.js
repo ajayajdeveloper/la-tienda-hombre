@@ -75,6 +75,17 @@ export const api = createApi({
       providesTags: (result, error, id) => [{ type: 'Order', id }],
     }),
 
+    // ---- Online payments (Razorpay). The server decides the amount and
+    // whether a payment counts; the browser only opens the pay window.
+    getPaymentsConfig: build.query({ query: () => 'payments/config', keepUnusedDataFor: 3600 }),
+    startPayment: build.mutation({
+      query: (publicId) => ({ url: `payments/${publicId}/checkout`, method: 'POST' }),
+    }),
+    verifyPayment: build.mutation({
+      query: ({ publicId, ...body }) => ({ url: 'payments/verify', method: 'POST', body }),
+      invalidatesTags: (result, error, { publicId }) => [{ type: 'Order', id: publicId }, 'MyOrders', 'Product'],
+    }),
+
     notifyMe: build.mutation({
       query: (body) => ({ url: 'stock-notifications', method: 'POST', body }),
     }),
@@ -156,6 +167,9 @@ export function errorMessage(error, fallback = 'Something went wrong. Please try
 }
 
 export const {
+  useGetPaymentsConfigQuery,
+  useStartPaymentMutation,
+  useVerifyPaymentMutation,
   useGetMeQuery,
   useRequestCodeMutation,
   useVerifyCodeMutation,

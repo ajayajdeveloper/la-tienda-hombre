@@ -155,5 +155,10 @@ Products carry denormalised counters (`sold_count`, `rating_sum`, `rating_count`
 | GET/PUT | `/api/account/wishlist` | Signed in. `{ids}`; PUT replaces the whole list |
 | GET | `/api/account/export` | Signed in. Everything linked to the account, as a JSON download |
 | DELETE | `/api/account` | Signed in. `{confirmEmail}` → deletes the account, anonymises its orders → 204 |
+| GET | `/api/payments/config` | `{enabled}`: is "Pay online" offered |
+| POST | `/api/orders` | Also accepts `paymentMethod: 'online'` → order `pending_payment` + `checkout` (Razorpay order id, amount, public key, prefill, timeout) |
+| POST | `/api/payments/:publicId/checkout` | "Pay now" again for a pending order (same Razorpay order) |
+| POST | `/api/payments/verify` | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` → signature checked → `{status: confirmed/already/refunded}` |
+| POST | `/api/payments/webhook` | Razorpay → us; raw body, `X-Razorpay-Signature`; 404 without `RAZORPAY_WEBHOOK_SECRET` |
 
 Errors are always `{ "error": "message", "details"?: … }`.

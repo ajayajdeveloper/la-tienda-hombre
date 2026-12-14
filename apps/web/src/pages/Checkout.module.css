@@ -85,6 +85,16 @@
   font-size: var(--text-sm);
 }
 
+.payment + .payment {
+  margin-top: var(--space-3);
+}
+
+/* Two choices now: only the selected one gets the strong border. */
+.payment[data-selected='false'] {
+  border-color: var(--color-line);
+  cursor: pointer;
+}
+
 .payment[data-disabled='true'] {
   border-color: var(--color-line);
   opacity: 0.6;

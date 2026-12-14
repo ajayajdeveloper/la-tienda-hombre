@@ -147,6 +147,15 @@ detection), `apps/api/vercel.json` pins the function to `sin1`, `db/pool.js` cal
    3. On the API project add `MAIL_USER` = that Gmail address and `MAIL_APP_PASSWORD` = the 16-letter app
       password (both as **Secret**), then redeploy. Without them, sign-in shows "switched off" and guest
       checkout works as before.
+8. **Optional, online payments** (see DECISIONS.md J):
+   1. **First, migrate Neon:** `npm run db:migrate:neon` (adds `005_payments.sql`). New online orders
+      need the `payments` table and the new order statuses.
+   2. On the API project add `RAZORPAY_KEY_ID` (`rzp_test_...`) and `RAZORPAY_KEY_SECRET` (Secret),
+      then redeploy. "Pay online" appears at checkout.
+   3. Webhook (recommended): Razorpay dashboard → Account & Settings → Webhooks → Add:
+      URL `https://la-tienda-hombre.vercel.app/api/payments/webhook`, events `payment.captured` and
+      `order.paid`, and a secret you make up (`openssl rand -hex 24`). Put the same secret in
+      `RAZORPAY_WEBHOOK_SECRET` on the API project and redeploy.
 
 ### Web project
 1. Import the same repo again. **Project name:** `la-tienda-hombre` (Vercel added the `-pi1g` suffix because the name was taken by the API project) · **Root Directory:** `apps/web` ·

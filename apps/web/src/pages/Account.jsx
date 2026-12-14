@@ -17,6 +17,8 @@ import { formatLongDate, formatPrice, pluralize } from '../lib/format.js'
 import { ErrorMessage, Skeleton } from '../components/ui/Feedback.jsx'
 import styles from './Account.module.css'
 
+const STATUS_LABEL = { pending_payment: 'awaiting payment', expired: 'expired, not paid' }
+
 /** Signing out or deleting: also forget this device's copy of the account's wishlist. */
 function useForgetDevice() {
   const dispatch = useDispatch()
@@ -100,7 +102,7 @@ function Orders() {
                 <span className={styles.orderMain}>
                   <strong>{o.first_item ?? 'Order'}</strong>
                   {o.items > 1 && <span className={styles.muted}> and {pluralize(o.items - 1, 'more item')}</span>}
-                  <span className={styles.orderMeta}>{formatLongDate(o.created_at)} · {o.status}</span>
+                  <span className={styles.orderMeta}>{formatLongDate(o.created_at)} · {STATUS_LABEL[o.status] ?? o.status}</span>
                 </span>
                 <span className={styles.orderTotal}>{formatPrice(o.total_cents)}</span>
               </Link>
