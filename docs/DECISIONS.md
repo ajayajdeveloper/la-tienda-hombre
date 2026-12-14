@@ -641,3 +641,61 @@ see, correct and delete their data.
 - Codes by email only; SMS codes would cost money per message.
 - A real store must name a grievance contact on the privacy page; this demo says so instead.
 
+## J. Online payments (Razorpay, test mode)
+
+Cash on delivery stays; "Pay online" is a second option when the API has Razorpay keys.
+
+### J1. Razorpay, in test mode
+- **Why:** The standard Indian gateway: UPI, cards, netbanking and wallets in one window. Test mode
+  needs no business KYC; live payments would need Razorpay's activation (PAN, bank account, a real
+  business). Stripe was not an option for a new Indian account.
+- **Plain REST over `fetch`, not the SDK:** four calls (create order, fetch payment, refund) plus two
+  HMAC checks; every request and check stays visible in `services/paymentGateway.js`.
+
+### J2. The server decides the amount and whether a payment counts
+- The Razorpay order is created by our API for `orders.total_cents`; the browser never sends a price.
+- "Paid" needs Razorpay's signature, `HMAC-SHA256(order_id|payment_id, key_secret)`, compared in
+  constant time. A browser can't forge it without the secret, which never leaves the server. As a
+  second check, the payment is fetched from Razorpay and must belong to that Razorpay order.
+
+### J3. The webhook is the backup
+- If the shopper's phone dies after paying, Razorpay's `payment.captured` webhook confirms the order.
+  It's verified with a separate webhook secret over the **raw** request body (registered before the
+  JSON parser, because re-serialised JSON wouldn't match). Without `RAZORPAY_WEBHOOK_SECRET` the
+  endpoint answers 404.
+
+### J4. Exactly once
+- `payments.provider_order_id` and `provider_payment_id` are UNIQUE; `confirmPayment` locks the
+  payment row, then the order row, and only moves `created → paid` and `pending_payment → confirmed`.
+  The browser report, a retried webhook and a double click all end in one confirmation.
+- Order retries reuse the same Razorpay order (idempotency key → same order → same payment row).
+
+### J5. Stock is held for 15 minutes, then given back
+- An online order is `pending_payment` and holds its stock, coupon use and sold count exactly like a
+  COD order, with `payment_expires_at = now() + 15 min`. The pay window's `timeout` matches.
+- Unpaid orders become `expired` and give everything back. Vercel's free plan has no frequent cron,
+  so expiry runs **lazily** before placing orders, reading orders and starting payments, with
+  `FOR UPDATE SKIP LOCKED` so it never fights a confirmation in progress.
+- If Razorpay can't create the order, the hold is released immediately (502, nothing charged).
+
+### J6. A payment after expiry is refunded, not shipped
+- The stock may already be sold to someone else. The payment is recorded as paid, then refunded in
+  full; if the refund call fails, the next report of the same payment retries it.
+
+### J7. Sales numbers count only real sales
+- Inventory, the dashboard and the AI analyst count orders in `pending`, `confirmed`, `shipped`,
+  `delivered`: never `pending_payment` (not paid yet) or `expired`.
+
+### J8. No card data, ever
+- Card numbers, UPI IDs and bank details are typed into Razorpay's window, not our page. We store
+  Razorpay's ids, the amount and the method name only, which keeps the shop out of PCI DSS scope.
+- The order page shows payment status and method, never Razorpay ids or signatures.
+
+### J9. IP whitelist skipped (test keys)
+- Razorpay offers an IP whitelist for API keys; Vercel and a laptop have no fixed IPs, so it would
+  block our own calls. Acceptable for test keys; for live keys, revisit (fixed-IP egress).
+
+### J10. Known gaps
+- No admin "cancel and refund" button yet (refunds happen only for late payments).
+- Webhook needs a public URL, so it is configured on the deployed API, not locally.
+

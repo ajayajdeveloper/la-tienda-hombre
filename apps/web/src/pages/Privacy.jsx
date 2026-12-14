@@ -5,7 +5,7 @@ import styles from './Account.module.css'
 // Plain-language notice, written to match what the code actually does
 // (docs/DECISIONS.md section I). If the code changes what is collected, this
 // page must change in the same commit.
-const UPDATED = '3 December 2026'
+const UPDATED = '14 December 2026'
 
 export default function Privacy() {
   useDocumentTitle('Privacy notice')
@@ -29,12 +29,13 @@ export default function Privacy() {
           <tr><td>Name and mobile (account, optional)</td><td>To fill in checkout for you</td><td>Until you remove them or delete your account</td></tr>
           <tr><td>Name, email, mobile, address (each order)</td><td>To deliver that order and contact you about it</td><td>With the order; erased if you delete your account</td></tr>
           <tr><td>Email (back-in-stock request)</td><td>To tell you when a size returns</td><td>Until you delete your account</td></tr>
+          <tr><td>Online payments</td><td>Razorpay processes them. We keep only Razorpay’s payment reference, the amount and the method (e.g. “UPI”)</td><td>With the order</td></tr>
           <tr><td>Wishlist</td><td>To show it on all your devices</td><td>Until you delete your account</td></tr>
           <tr><td>Sign-in codes</td><td>To check it’s you (stored scrambled, never readable)</td><td>About a day</td></tr>
         </tbody>
       </table>
       <p>
-        We don’t store passwords (there are none), card details (no online payment) or your address on your account. We
+        We don’t store passwords (there are none) or your address on your account. Card numbers, UPI IDs and bank details are entered in Razorpay’s own window and never reach us. We
         don’t use advertising or analytics trackers, and we never sell or share your data.
       </p>
 

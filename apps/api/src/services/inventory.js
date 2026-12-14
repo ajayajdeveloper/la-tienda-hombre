@@ -5,7 +5,8 @@
 // checked against the dashboard table it sits next to. The model never adds
 // up stock itself.
 //
-// "Sold in the period" counts order lines from orders that weren't cancelled.
+// "Sold in the period" counts order lines from real sales: not cancelled, not
+// online orders still waiting for payment, and not ones that expired unpaid.
 // `sold_count` on products is the lifetime counter (seeded for demo data).
 import { pool } from '../db/pool.js'
 
@@ -19,7 +20,7 @@ const SALES_CTE = `
            sum(oi.quantity * oi.unit_price_cents)::bigint AS revenue_cents
     FROM order_items oi
     JOIN orders o ON o.id = oi.order_id
-    WHERE o.status <> 'cancelled' AND o.created_at >= now() - make_interval(days => $1::int)
+    WHERE o.status IN ('pending', 'confirmed', 'shipped', 'delivered') AND o.created_at >= now() - make_interval(days => $1::int)
     GROUP BY oi.product_variant_id
   )`
 
@@ -55,7 +56,7 @@ export async function overview({ days = DEFAULTS.days, lowStock = DEFAULTS.lowSt
   )
   const { rows: [orders] } = await pool.query(
     `SELECT count(*)::int AS orders_in_period
-     FROM orders WHERE status <> 'cancelled' AND created_at >= now() - make_interval(days => $1::int)`,
+     FROM orders WHERE status IN ('pending', 'confirmed', 'shipped', 'delivered') AND created_at >= now() - make_interval(days => $1::int)`,
     [days]
   )
   return { period_days: days, low_stock_threshold: lowStock, ...row, ...orders }

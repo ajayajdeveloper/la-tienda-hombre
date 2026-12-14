@@ -55,6 +55,19 @@ const envSchema = z.object({
     .optional()
     // Google shows app passwords in groups ("abcd efgh ijkl mnop"); spaces are not part of it.
     .transform((v) => v?.replace(/\s+/g, '') || undefined),
+  // Online payments. Both keys or neither: without them checkout offers cash
+  // on delivery only. Use TEST keys (rzp_test_...) unless the business has
+  // finished Razorpay's KYC. The secret never leaves the server.
+  RAZORPAY_KEY_ID: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined)
+    .refine((v) => v === undefined || /^rzp_(test|live)_\w+$/.test(v), 'must look like rzp_test_...'),
+  RAZORPAY_KEY_SECRET: z.string().trim().optional().transform((v) => v || undefined),
+  // Set when a webhook is configured in the Razorpay dashboard (its own secret,
+  // not the key secret). Without it the webhook endpoint is off.
+  RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional().transform((v) => v || undefined),
 })
 
 const parsed = envSchema.safeParse(process.env)
@@ -81,5 +94,9 @@ export const config = {
   groqApiKey: env.GROQ_API_KEY,
   aiModel: env.AI_MODEL,
   adminToken: env.ADMIN_TOKEN,
+  razorpay:
+    env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET
+      ? { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET, webhookSecret: env.RAZORPAY_WEBHOOK_SECRET }
+      : null,
   mail: env.MAIL_USER && env.MAIL_APP_PASSWORD ? { user: env.MAIL_USER, pass: env.MAIL_APP_PASSWORD } : null,
 }

@@ -23,14 +23,21 @@ import { authRouter } from './routes/auth.js'
 import { accountRouter } from './routes/account.js'
 import { loadUser } from './middleware/session.js'
 import { defaultMailer } from './services/mailer.js'
+import { defaultPaymentGateway } from './services/paymentGateway.js'
+import { paymentWebhook, paymentsRouter } from './routes/payments.js'
 
 // Builds the app WITHOUT starting a server. server.js calls listen(); tests
 // import createApp() and hand it to supertest, which needs no open port.
 //
 // Dependencies can be swapped in: tests pass a fake AI client (no network, no
-// cost), a fake mailer (reads the sign-in code instead of emailing it) and
-// their own admin token.
-export function createApp({ getAiClient = defaultAiClient, adminToken = config.adminToken, mailer = defaultMailer() } = {}) {
+// cost), a fake mailer (reads the sign-in code instead of emailing it), a fake
+// payment gateway and their own admin token.
+export function createApp({
+  getAiClient = defaultAiClient,
+  adminToken = config.adminToken,
+  mailer = defaultMailer(),
+  paymentGateway = defaultPaymentGateway(),
+} = {}) {
   const app = express()
 
   app.set('trust proxy', config.trustProxy)
@@ -46,6 +53,9 @@ export function createApp({ getAiClient = defaultAiClient, adminToken = config.a
       origin: config.webOrigins.length ? config.webOrigins : false,
     })
   )
+  // Razorpay's webhook needs the exact raw bytes to check its signature, so it
+  // is registered BEFORE the JSON parser, with its own raw-body parser.
+  app.post('/api/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), paymentWebhook({ gateway: paymentGateway }))
   app.use(express.json({ limit: '50kb' }))
   if (!config.isTest) app.use(requestLogger)
 
@@ -86,7 +96,8 @@ export function createApp({ getAiClient = defaultAiClient, adminToken = config.a
   app.use('/api/search', searchRouter)
   app.use('/api/coupons', couponsRouter)
   app.use('/api/delivery', deliveryRouter)
-  app.use('/api/orders', ordersRouter)
+  app.use('/api/orders', ordersRouter({ gateway: paymentGateway }))
+  app.use('/api/payments', paymentsRouter({ gateway: paymentGateway }))
   app.use('/api/stock-notifications', stockNotificationsRouter)
   app.use('/api/assistant', assistantRouter({ getClient: getAiClient }))
   app.use('/api/admin', adminRouter({ getClient: getAiClient, adminToken }))

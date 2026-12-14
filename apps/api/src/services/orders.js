@@ -2,6 +2,7 @@ import { pool, withTransaction } from '../db/pool.js'
 import { badRequest, conflict, notFound } from '../lib/httpError.js'
 import { computeTotals, evaluateCoupon } from '../lib/pricing.js'
 import { estimateDate, findDeliveryZone } from './delivery.js'
+import { PAYMENT_WINDOW_MINUTES, expireUnpaidOrders, paymentSummary } from './payments.js'
 
 const UNIQUE_VIOLATION = '23505'
 
@@ -83,6 +84,10 @@ export async function placeOrder(input, { idempotencyKey, userId = null } = {}) 
     const existing = await findOrderIdByKey(idempotencyKey)
     if (existing) return { order: await getOrder(existing), replayed: true }
   }
+
+  // 0. Unpaid online orders past their 15 minutes give their stock back
+  //    first, so this order sees it.
+  await expireUnpaidOrders()
 
   // 1. Merge duplicate lines. Two lines for the same variant (qty 1 + qty 1)
   //    must be checked against stock as qty 2. v1 checked each line separately,
@@ -180,16 +185,21 @@ export async function placeOrder(input, { idempotencyKey, userId = null } = {}) 
 
       const { rows: [order] } = await db.query(
         `INSERT INTO orders
-           (status, customer_name, customer_email, customer_phone, shipping_address, pincode,
+           (customer_name, customer_email, customer_phone, shipping_address, pincode,
             payment_method, coupon_code, subtotal_cents, discount_cents, shipping_cents, total_cents,
-            estimated_delivery_days, idempotency_key, user_id)
-         VALUES ('confirmed', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            estimated_delivery_days, idempotency_key, user_id, status, payment_expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::text,
+                 CASE WHEN $15::text = 'pending_payment' THEN now() + make_interval(mins => $16::int) END)
          RETURNING id`,
         [
           customer.name, customer.email, customer.phone,
           `${customer.address}, ${customer.city}, ${customer.state}`, customer.pincode,
           input.paymentMethod, couponCode, totals.subtotalCents, totals.discountCents,
           totals.shippingCents, totals.totalCents, zone.delivery_days, idempotencyKey ?? null, userId,
+          // Cash on delivery is confirmed now. Online orders wait for the
+          // payment, holding their stock for PAYMENT_WINDOW_MINUTES.
+          input.paymentMethod === 'online' ? 'pending_payment' : 'confirmed',
+          PAYMENT_WINDOW_MINUTES,
         ]
       )
 
@@ -253,12 +263,14 @@ async function findOrderIdByKey(key) {
 
 /** Look up by internal id or by public UUID. Only the UUID is ever exposed. */
 export async function getOrder(idOrPublicId) {
+  // An unpaid online order past its window should show as expired, not pending.
+  await expireUnpaidOrders()
   const byPublic = typeof idOrPublicId === 'string'
   const { rows: [order] } = await pool.query(
     `SELECT o.id, o.public_id, o.status, o.customer_name, o.customer_email, o.customer_phone,
             o.shipping_address, o.pincode, o.payment_method, o.coupon_code,
             o.subtotal_cents, o.discount_cents, o.shipping_cents, o.total_cents,
-            o.estimated_delivery_days, o.created_at
+            o.estimated_delivery_days, o.created_at, o.payment_expires_at
      FROM orders o WHERE ${byPublic ? 'o.public_id = $1' : 'o.id = $1'}`,
     [idOrPublicId]
   )
@@ -278,7 +290,8 @@ export async function getOrder(idOrPublicId) {
     [order.id]
   )
 
+  const payment = order.payment_method === 'online' ? await paymentSummary(order.id) : null
   const { id, ...publicFields } = order // never leak the sequential id
   const estimated = estimateDate(order.estimated_delivery_days ?? 5, new Date(order.created_at))
-  return { ...publicFields, estimated_delivery_date: estimated, items }
+  return { ...publicFields, estimated_delivery_date: estimated, items, payment }
 }

@@ -232,6 +232,20 @@ Newest entry at the bottom. `/catch-up` reads this file to rebuild context;
 - **Before deploying: run `npm run db:migrate:neon` first**, then add `MAIL_USER` and
   `MAIL_APP_PASSWORD` on the API project.
 
+## 2026-12-10/14 — Accounts live; online payments (branch `payments`)
+
+- Accounts: shop Gmail `latiendahombre.shop@gmail.com` with an app password sends the codes; merged
+  (PR #3), Neon migrated (004), sign-in confirmed on the live shop.
+- Razorpay test account; generating keys without the IP whitelist looped through "change mobile
+  number" for a while, then the user got the test keys (in `apps/.env`, never printed).
+- Payments built (DECISIONS.md J): "Pay online" at checkout; order `pending_payment` holds stock for
+  15 min; Razorpay order for the server's total; signature-verified confirm; webhook backup; lazy
+  expiry gives stock/coupon/sold count back; late payments refunded; sales counts exclude unpaid.
+- Migration `005_payments.sql`. Tests: 92 API (11 new, real HMAC checks with a fake network).
+  Real check: a real Razorpay test order for the exact total; the pay window opens in Test Mode.
+- **Before deploying: `npm run db:migrate:neon`**, then `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`
+  on the API project; webhook + `RAZORPAY_WEBHOOK_SECRET` after deploy.
+
 ## Open threads / possible next steps
 
 - Optional: tag `cade696` as `v1`; remove the Claude co-author from the old Initial commit (needs a
@@ -240,6 +254,7 @@ Newest entry at the bottom. `/catch-up` reads this file to rebuild context;
 - `STUDY.md` still covers only v1 topics; v2 reasoning is in `docs/DECISIONS.md`.
 - Real product photos: the user will provide them later (Unsplash was the fallback plan).
 - Next: an `is_admin` role on accounts to replace `ADMIN_TOKEN`; "sign out everywhere".
-- v3 ideas: online payments,
+- Next: admin "cancel and refund"; real product photos.
+- v3 ideas:
   an admin panel that can edit stock (with the analyst's suggestions one click away), Playwright in CI,
   "quick add" from product cards.

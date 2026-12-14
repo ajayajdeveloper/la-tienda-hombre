@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { selectCartItems, selectCouponCode, selectOrderLines } from '../store/cartSelectors.js'
 import { applyCoupon, clearCart, reconcileWithQuote } from '../store/cartSlice.js'
-import { errorMessage, useGetMeQuery, useLazyCheckDeliveryQuery, usePlaceOrderMutation } from '../store/apiSlice.js'
+import { errorMessage, useGetMeQuery, useGetPaymentsConfigQuery, useLazyCheckDeliveryQuery, usePlaceOrderMutation } from '../store/apiSlice.js'
 import { useCartQuote } from '../lib/useCartQuote.js'
 import { formatDeliveryDate, formatPrice } from '../lib/format.js'
 import { useDocumentTitle } from '../lib/hooks.js'
@@ -49,6 +49,10 @@ export default function Checkout() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const idempotencyKey = useMemo(newIdempotencyKey, [cartSignature])
 
+  // Online payment is offered only when the API has Razorpay keys.
+  const onlineEnabled = Boolean(useGetPaymentsConfigQuery().data?.enabled)
+  const [paymentChoice, setPaymentChoice] = useState('cod')
+
   // Signed in: fill in what the account knows. Only empty fields, once the
   // account loads, so it never overwrites what the shopper already typed.
   const { data: me } = useGetMeQuery()
@@ -81,6 +85,9 @@ export default function Checkout() {
 
   const deliveryOk = delivery && delivery.pincode === form.pincode
   const codBlocked = deliveryOk && !delivery.codAvailable
+  // Where COD isn't available, online is the only way to pay.
+  const paymentMethod = onlineEnabled && (paymentChoice === 'online' || codBlocked) ? 'online' : 'cod'
+  const cannotPay = codBlocked && !onlineEnabled
 
   async function submit(event) {
     event.preventDefault()
@@ -90,14 +97,16 @@ export default function Checkout() {
         customer: form,
         items: lines,
         couponCode: couponCode ?? undefined,
-        paymentMethod: 'cod',
+        paymentMethod,
         // The total on screen. If prices changed since, the server answers 409
         // instead of charging an amount the shopper never saw.
         expectedTotalCents: totals.totalCents,
       }).unwrap()
       // Navigate first, then clear: clearing first would briefly render the
       // "Nothing to check out" state.
-      navigate(`/orders/${order.public_id}`, { replace: true, state: { justPlaced: true } })
+      // Online: the order page opens the pay window straight away (with the
+      // checkout details the API returned) and offers "Pay now" if it's closed.
+      navigate(`/orders/${order.public_id}`, { replace: true, state: { justPlaced: true, checkout: order.checkout ?? null } })
       dispatch(clearCart())
     } catch (err) {
       // 400 with per-field details -> show each message next to its field.
@@ -189,15 +198,42 @@ export default function Checkout() {
 
           <fieldset className={styles.fieldset}>
             <legend>Payment</legend>
-            <label className={styles.payment} data-disabled={codBlocked}>
-              <input type="radio" name="payment" checked readOnly disabled={codBlocked} />
+            <label className={styles.payment} data-disabled={codBlocked} data-selected={paymentMethod === 'cod'}>
+              <input
+                type="radio"
+                name="payment"
+                value="cod"
+                checked={paymentMethod === 'cod'}
+                onChange={() => setPaymentChoice('cod')}
+                disabled={codBlocked}
+              />
               <span>
                 <strong>Cash on delivery</strong>
                 <span>Pay in cash or UPI when your order arrives.</span>
               </span>
               <Icon name="cash" size={22} />
             </label>
-            {codBlocked && <p className="field-error">Cash on delivery isn't available for {form.pincode}. Online payments are coming soon.</p>}
+            {onlineEnabled && (
+              <label className={styles.payment} data-selected={paymentMethod === 'online'}>
+                <input
+                  type="radio"
+                  name="payment"
+                  value="online"
+                  checked={paymentMethod === 'online'}
+                  onChange={() => setPaymentChoice('online')}
+                />
+                <span>
+                  <strong>Pay online</strong>
+                  <span>UPI, cards, netbanking or wallets, through Razorpay. Test mode: no real money moves.</span>
+                </span>
+                <Icon name="shield" size={22} />
+              </label>
+            )}
+            {codBlocked && (
+              <p className="field-error">
+                Cash on delivery isn't available for {form.pincode}.{onlineEnabled ? ' Please pay online.' : ''}
+              </p>
+            )}
           </fieldset>
 
           {orderError && !orderError.data?.details?.length && (
@@ -219,8 +255,10 @@ export default function Checkout() {
             </button>
           )}
 
-          <button className="btn btn-primary btn-block" disabled={placing || hasProblems || Boolean(couponProblem) || codBlocked || !quote || isFetching}>
-            {placing ? 'Placing your order…' : `Place order${totals ? ` · ${formatPrice(totals.totalCents)}` : ''}`}
+          <button className="btn btn-primary btn-block" disabled={placing || hasProblems || Boolean(couponProblem) || cannotPay || !quote || isFetching}>
+            {placing
+              ? 'Placing your order…'
+              : `${paymentMethod === 'online' ? 'Continue to payment' : 'Place order'}${totals ? ` · ${formatPrice(totals.totalCents)}` : ''}`}
           </button>
           <p className={styles.secure}>
             <Icon name="shield" size={16} /> Your details are only used to deliver this order.
